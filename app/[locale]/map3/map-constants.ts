@@ -1,4 +1,5 @@
 import CompositionsInfo from "@/components/compositions/compositions-info";
+import { OBRAS_HABILITADAS } from "@/components/compositions/obras-habilitadas";
 import { isCompositionEnabled } from "./disabled-compositions";
 
 export type MapLocation = {
@@ -45,36 +46,10 @@ export const locations: MapLocation[] = [
   },
 ];
 
-const ENABLED_COMPOSITIONS = new Set([
-  "lluvia",
-  "zigzag",
-  "colorFlower",
-  "stormEye",
-  "curves",
-  "chaosTree",
-  "cloudBubble",
-  "bonfire",
-  "digitalOrganism",
-  "rectangles",
-  "lightningTrees",
-  "weatherTree",
-  "mudflatScatter",
-  "paintBrush",
-  "generativeStrings",
-  "nightRain",
-  "windLines",
-  "lightningBolts",
-  "burningTrees",
-  "airports",
-  "riverLines",
-  "attractor",
-  "pump",
-]);
-
 // As obras desabilitadas temporariamente (disabled-compositions.ts) também
 // saem daqui, e por isso da lista de obras do modo exposição.
 export const comps = Object.entries(CompositionsInfo).filter(
-  ([key]) => ENABLED_COMPOSITIONS.has(key) && isCompositionEnabled(key),
+  ([key]) => OBRAS_HABILITADAS.has(key) && isCompositionEnabled(key),
 );
 
 export const enabledCompositionKeys = comps.map(([key]) => key);
