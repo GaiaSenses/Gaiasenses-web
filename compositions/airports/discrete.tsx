@@ -16,9 +16,43 @@ export default function Discrete({ play }: { play: boolean }) {
 
   const toneRef = useRef<any>(null);
   const initializedRef = useRef(false);
+  // A música está montada no contexto atual do Tone (não só o import em andamento).
+  const montadaRef = useRef(false);
+  // Muda a cada montagem e a cada desmontagem: um build assíncrono que termine depois que a
+  // pessoa já saiu da obra desiste em vez de deixar um grafo órfão tocando.
+  const geracaoRef = useRef(0);
+
+  /**
+   * Para a música ao sair da obra (desmontagem) e no stop().
+   *
+   * O Tone é global: um contexto e um Transport para a página inteira. Antes, nada era desfeito
+   * aqui, e o Airports seguia tocando por baixo do mapa ou da obra seguinte. Pausar o Transport
+   * também não basta: os sintetizadores, o delay de 6 s realimentado a 0,75 e as notas já
+   * agendadas continuam no grafo, e um Transport parado e religado faz os loops novos começarem
+   * só no ciclo seguinte (34 compassos, mais de um minuto de silêncio). Por isso o contexto é
+   * trocado por um novo e o antigo é fechado: o grafo inteiro sai junto, e o próximo Airports
+   * começa como da primeira vez. O novo fica suspenso até o Tone.start() do próximo build.
+   */
+  function desmontarMusica() {
+    geracaoRef.current++;
+    initializedRef.current = false;
+    const Tone = toneRef.current;
+    const estavaMontada = montadaRef.current;
+    montadaRef.current = false;
+    setIsPlaying(false);
+    if (!Tone || !estavaMontada) return;
+    try {
+      const novo = new Tone.Context();
+      Tone.setContext(novo, true);
+      // O Chrome liga sozinho um contexto criado depois de um clique na página.
+      novo.rawContext.suspend().catch(() => {});
+    } catch (error) {
+      console.warn("airports: não deu para parar o Tone", error);
+    }
+  }
 
   async function buildDiscreteMusic() {
-    if (initializedRef.current && toneRef.current) {
+    if (montadaRef.current && toneRef.current) {
       // Already set up — just resume the audio context and restart the transport
       await toneRef.current.start();
       toneRef.current.getTransport().start();
@@ -30,12 +64,15 @@ export default function Discrete({ play }: { play: boolean }) {
       return;
     }
     initializedRef.current = true;
+    const geracao = ++geracaoRef.current;
 
     const Tone = await import("tone");
+    if (geracao !== geracaoRef.current) return; // a obra saiu durante o import
 
     toneRef.current = Tone;
 
     await toneRef.current.start();
+    if (geracao !== geracaoRef.current) return; // a obra saiu enquanto o áudio era liberado
     function makeSynth() {
       //@ts-expect-error not managing to make this type work with dynamic imports
       const envelope: RecursivePartial<Omit<Tone.EnvelopeOptions, "context">> =
@@ -155,6 +192,8 @@ export default function Discrete({ play }: { play: boolean }) {
       rightSynth.triggerAttackRelease("G4", "0:2", "+23:2");
     }, "37m").start(0);
 
+    montadaRef.current = true;
+
     //Tone.getTransport().bpm.value = 240;
     toneRef.current.getTransport().start();
 
@@ -164,6 +203,9 @@ export default function Discrete({ play }: { play: boolean }) {
 
   useEffect(() => {
     buildDiscreteMusic();
+    // Sair da obra por qualquer caminho (Back, ESC, mapa, modo exposição, troca de obra)
+    // desmonta este componente: a música tem de parar junto.
+    return desmontarMusica;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -172,9 +214,7 @@ export default function Discrete({ play }: { play: boolean }) {
   }
 
   async function stop() {
-    toneRef.current.getTransport().pause();
-    toneRef.current.getContext().rawContext.suspend(0);
-    setIsPlaying(false);
+    desmontarMusica();
 
     const newParams = new URLSearchParams(searchParams.toString());
 
