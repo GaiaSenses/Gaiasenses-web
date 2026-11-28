@@ -519,7 +519,11 @@ async function passo9() {
   }
 
   // "Parar": os três numa página, e o generativeStrings numa só dele.
-  for (const lista of [casos, [soNoParar]]) {
+  // Cada caso numa página só dele. No WSL2 (sem dispositivo de áudio), tocar um patch Pd
+  // (worklet com threads) e depois o Tone na mesma página às vezes faz o Chrome registrar "The
+  // AudioContext encountered an error from the audio device or the WebAudio renderer" e travar a
+  // página; o caso seguinte herdava a página travada. Isolados, cada caso confere o próprio Parar.
+  for (const lista of [...casos.map((caso) => [caso]), [soNoParar]]) {
     const { contexto, page, erros } = await novaPagina();
     await abrirSimulador(page);
     for (const caso of lista) await pararEConferir(page, caso);
