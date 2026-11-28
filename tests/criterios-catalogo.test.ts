@@ -10,6 +10,7 @@ import type { CompositionManifest } from "@/components/compositions/composition-
 import { DECLARED_COMPOSITION_MANIFESTS } from "@/components/compositions/compositions-manifests.generated";
 import { OBRAS_HABILITADAS } from "@/components/compositions/obras-habilitadas";
 import { catalogoHabilitado } from "../lib/criterios/catalogo";
+import { isCompositionEnabled } from "../app/[locale]/map3/disabled-compositions";
 
 const manifestos = DECLARED_COMPOSITION_MANIFESTS as unknown as Record<string, CompositionManifest>;
 
@@ -23,10 +24,10 @@ test("toda obra habilitada tem manifesto", () => {
   }
 });
 
-test("a ordem é a dos manifestos, filtrada pelas habilitadas", () => {
+test("a ordem é a dos manifestos, filtrada pelas habilitadas e sem as desabilitadas temporariamente", () => {
   const esperada = Object.values(manifestos)
     .map((manifesto) => manifesto.id)
-    .filter((id) => OBRAS_HABILITADAS.has(id));
+    .filter((id) => OBRAS_HABILITADAS.has(id) && isCompositionEnabled(id));
   assert.deepEqual(catalogoHabilitado().map((obra) => obra.id), esperada);
 });
 

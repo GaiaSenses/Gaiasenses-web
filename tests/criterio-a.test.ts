@@ -10,6 +10,7 @@ import { CANDIDATAS } from "../lib/criterios/criterio-atual";
 import { catalogoHabilitado } from "../lib/criterios/catalogo";
 import type { ContextoDeDecisao, EntradaClima } from "../lib/criterios/tipos";
 import estudo from "./fixtures/estudo-criterios.cjs";
+import { probsNoCatalogo } from "./fixtures/no-catalogo";
 
 const criterio = new CriterioA();
 const catalogo = catalogoHabilitado();
@@ -77,7 +78,8 @@ describe("CriterioA · equivalência com o estudo", () => {
       for (const k of ["atmosphere", "fulmen", "pyro", "hydros", "entropy"] as const) {
         assert.ok(Object.is(novo.numeros[k], velho.scores[k]), `score ${k} #${i}`);
       }
-      const probs = velho.probs as Record<string, number>;
+      // O estudo não conhece as obras desabilitadas: compara-se no catálogo de hoje.
+      const probs = probsNoCatalogo(velho.probs as Record<string, number>);
       assert.equal(novo.candidatas.length, Object.keys(probs).length, `n #${i}`);
       for (const c of novo.candidatas) {
         assert.ok(Math.abs(c.probabilidade - probs[c.obra]) < 1e-12, `${c.obra} #${i}`);

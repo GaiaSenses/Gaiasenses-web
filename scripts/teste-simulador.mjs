@@ -9,7 +9,9 @@
  * 4. Nos 10 presets, o vencedor e as candidatas de cada critério na tela batem com o
  *    `gerenciador.avaliarTodos` rodado aqui no Node. Com o clima e o satélite indisponíveis, B, C
  *    e D dão calmaria, e o 0 dá o mesmo que dá com tudo em zero.
- * 5. Belém com o lluvia à mão: o patch soa (RMS > 0) e o canvas desenha (pixels não pretos > 0,
+ * 5. Ciclone no Sul com o cloudBubble à mão (patch Pd do mapa, mapa15; desde a PR #253 é a única
+ *    obra com patch Pd que os critérios ainda sorteiam): o patch soa (RMS > 0) e o canvas desenha
+ *    (pixels não pretos > 0,
  *    mais de uma cor e pixels mudando entre dois quadros a ~500 ms). Queimada com o bonfire à mão:
  *    nenhum contexto de áudio tocando (o mp3 não passa pelo Web Audio) e exatamente um mp3
  *    tocando, o FOGO-AA, andando; com `closeFires` = 0, exatamente um, o FOGO-AB.
@@ -409,7 +411,7 @@ async function passo5() {
   const { contexto, page, erros } = await novaPagina();
   await abrirSimulador(page);
 
-  await preparar(page, "belem", "atual", "lluvia");
+  await preparar(page, "ciclone", "atual", "cloudBubble");
   await tocar(page);
   await page.waitForTimeout(4000);
   const som = await rmsMaximo(page, 50);
@@ -418,11 +420,11 @@ async function passo5() {
   await page.waitForTimeout(500);
   const px = await page.evaluate(() => window.__pixels());
   const legenda = await page.locator("[data-audio]").textContent();
-  conferir(5, som.max > 0, `Belém, lluvia à mão (${legenda}): RMS máx ${f4(som.max)} em 10 s, relógio ${f3(som.rel0)} → ${f3(som.rel1)} s`);
+  conferir(5, som.max > 0, `Ciclone, cloudBubble à mão (${legenda}): RMS máx ${f4(som.max)} em 10 s, relógio ${f3(som.rel0)} → ${f3(som.rel1)} s`);
   conferir(
     5,
     px.length === 1 && px[0].naoPretos > 0 && px[0].cores >= 2 && px[0].mudaram > 0,
-    `Belém, lluvia: ${px.length} canvas, ${px[0]?.naoPretos} pixels não pretos de ${px[0]?.total}, ${px[0]?.cores} cores distintas, ${px[0]?.mudaram} pixels mudaram em ~500 ms`,
+    `Ciclone, cloudBubble: ${px.length} canvas, ${px[0]?.naoPretos} pixels não pretos de ${px[0]?.total}, ${px[0]?.cores} cores distintas, ${px[0]?.mudaram} pixels mudaram em ~500 ms`,
   );
   await parar(page);
   await page.waitForTimeout(2000);
@@ -459,7 +461,7 @@ async function passo5() {
 
 async function passo9() {
   const casos = [
-    { preset: "belem", foco: "atual", led: "lluvia", obra: "lluvia", som: "Pd" },
+    { preset: "ciclone", foco: "atual", led: "cloudBubble", obra: "cloudBubble", som: "Pd" },
     { preset: "queimada", foco: "atual", led: "bonfire", obra: "bonfire", som: "mp3" },
     // O primeiro do rodízio da calmaria no B. O airports só chega à saída pelo delay de 6 s dele.
     { preset: "limpo", foco: "B", led: null, obra: "airports", som: "Tone" },

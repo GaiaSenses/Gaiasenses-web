@@ -1,10 +1,14 @@
 /**
- * Oráculo: cópia congelada de `getCompositionDecisionTrace` da produção, commit 894a0ac
- * (app/[locale]/map3/use-composition-queue.ts). Idêntica, exceto que
- * `CompositionsInfo.x.name` virou a string literal (o nome é a chave) e o import de
- * CompositionsInfo saiu. Não importar do código de produção.
- * Extraído em 2026-11-26. NÃO EDITAR: oráculo.
+ * Oráculo: cópia congelada de `getCompositionDecisionTrace` da produção, commit 524b8c1
+ * (app/[locale]/map3/use-composition-queue.ts, já com a PR #253: o sorteio pula as obras
+ * desabilitadas temporariamente). Idêntica, exceto que `CompositionsInfo.x.name` virou a
+ * string literal (o nome é a chave) e o import de CompositionsInfo saiu. A lista de obras
+ * desabilitadas vem do módulo real: ela é configuração, não lógica do critério.
+ * Extraída em 2026-11-28 (a versão anterior era a de 894a0ac, antes da #253).
+ * NÃO EDITAR: oráculo. Atualizar só por uma nova extração da produção.
  */
+
+import { pickEnabledComposition } from "../../app/[locale]/map3/disabled-compositions";
 
 export type ClimaData = {
   windSpeed: number;
@@ -135,7 +139,10 @@ export function getCompositionDecisionTrace(
     (a, b) => (scores[a] > scores[b] ? a : b),
   );
   const options = composicoes[categoria];
-  const escolha = options[Math.floor(Math.random() * options.length)];
+  // O sorteio pula as obras desabilitadas temporariamente
+  // (disabled-compositions.ts). Se uma categoria ficar sem nenhuma obra
+  // habilitada, toca a obra padrão.
+  const escolha = pickEnabledComposition(options) ?? "attractor";
 
   return {
     clima,

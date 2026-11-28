@@ -34,7 +34,7 @@ export abstract class CriterioDeDecisao {
 
   avaliar(entrada: EntradaClima, contexto: ContextoDeDecisao): ResultadoDeDecisao {
     const inicio = performance.now();
-    const calculo = this.calcular(entrada, contexto);
+    const calculo = soCandidatasDoCatalogo(this.calcular(entrada, contexto), contexto);
     const escolha = sortearEntre(calculo, contexto);
     const duracaoMs = performance.now() - inicio;
 
@@ -86,6 +86,34 @@ export abstract class CriterioDeDecisao {
       ligacoes: [...calculo.circuito.ligacoes, ...ligacoes],
     };
   }
+}
+
+/**
+ * Só obras do catálogo podem tocar. Os critérios 0 e A sorteiam de listas
+ * escritas à mão, que ainda citam obras desabilitadas temporariamente; aqui
+ * elas saem, e as probabilidades das que ficam são refeitas: uniforme continua
+ * uniforme entre as restantes (igual ao `pickEnabledComposition` da produção),
+ * ponderado é renormalizado e, no determinístico, a primeira que sobra é a
+ * escolha. Os critérios B, C e D já partem do catálogo, então nada muda para eles.
+ */
+function soCandidatasDoCatalogo(calculo: Calculo, contexto: ContextoDeDecisao): Calculo {
+  const doCatalogo = new Set(contexto.catalogo.map((obra) => obra.id));
+  const restantes = calculo.candidatas.filter((c) => doCatalogo.has(c.obra));
+  if (restantes.length === calculo.candidatas.length) return calculo;
+
+  let candidatas: Candidata[];
+  if (calculo.sorteio === "uniforme") {
+    candidatas = restantes.map((c) => ({ ...c, probabilidade: 1 / restantes.length }));
+  } else if (calculo.sorteio === "ponderado") {
+    const soma = restantes.reduce((total, c) => total + c.probabilidade, 0);
+    candidatas = restantes.map((c) => ({
+      ...c,
+      probabilidade: soma > 0 ? c.probabilidade / soma : 1 / restantes.length,
+    }));
+  } else {
+    candidatas = restantes.map((c, i) => ({ ...c, probabilidade: i === 0 ? 1 : 0 }));
+  }
+  return { ...calculo, candidatas };
 }
 
 /** Sorteia só quando precisa (uniforme/ponderado com candidatas). */

@@ -96,7 +96,12 @@ describe("escolha e resumo", () => {
     const rb = b.resultado;
     assert.equal(seloDaEscolha(comoFoiEscolhida(rb, { obra: rb.escolha, origem: "criterio" })), "rodízio");
     const ra = atual.resultado;
-    assert.equal(seloDaEscolha(comoFoiEscolhida(ra, { obra: ra.escolha, origem: "criterio" })), "9%");
+    // Sorteio uniforme entre as candidatas habilitadas da categoria (hydros tinha 11 obras;
+    // com as desabilitadas da PR #253, são menos): a chance aparece em porcentagem.
+    assert.equal(
+      seloDaEscolha(comoFoiEscolhida(ra, { obra: ra.escolha, origem: "criterio" })),
+      `${Math.round(100 / ra.candidatas.length)}%`,
+    );
     assert.equal(seloDaEscolha(comoFoiEscolhida(ra, { obra: ra.escolha, origem: "manual" })), "à mão");
     assert.equal(seloDaEscolha(comoFoiEscolhida(ra, undefined)), "");
   });
@@ -131,24 +136,24 @@ describe("placa", () => {
   test("o destaque vai para a obra selecionada, e só para ela", () => {
     const atual = avaliar("limpo")[0];
     assert.ok(atual.ok);
-    const c = comDestaque(atual.resultado.circuito, "lluvia");
+    const c = comDestaque(atual.resultado.circuito, "colorFlower");
     const destacados = c.nos.filter((n) => n.destaque).map((n) => n.id);
-    assert.deepEqual(destacados, ["obra:lluvia"]);
+    assert.deepEqual(destacados, ["obra:colorFlower"]);
     assert.deepEqual(comDestaque(atual.resultado.circuito, null).nos.filter((n) => n.destaque), []);
   });
 
   test("o pulso percorre só trilhas energizadas até a obra e termina no J1", () => {
     const atual = avaliar("temporal")[0];
     assert.ok(atual.ok);
-    const placa = montarPlaca(comDestaque(atual.resultado.circuito, "lluvia"), SO_DA_OBRA);
-    const caminho = caminhoDaEscolha(placa.trilhas, placa.nos, "obra:lluvia");
+    const placa = montarPlaca(comDestaque(atual.resultado.circuito, "colorFlower"), SO_DA_OBRA);
+    const caminho = caminhoDaEscolha(placa.trilhas, placa.nos, "obra:colorFlower");
     const porId = new Map(placa.trilhas.map((t) => [t.id, t]));
     assert.ok(caminho.length >= 4, `caminho curto: ${caminho.map((c) => c.id)}`);
     for (const { id } of caminho) {
       const t = porId.get(id)!;
       assert.ok(t.ativa && !t.direta, `${id} não devia pulsar`);
     }
-    assert.ok(caminho.some((c) => c.id === "obra:lluvia->j1"));
+    assert.ok(caminho.some((c) => c.id === "obra:colorFlower->j1"));
     assert.ok(caminho.some((c) => c.etapa === 0), "o pulso começa nas entradas");
     assert.ok(!caminho.some((c) => c.id.includes("obra:zigzag")), "outra candidata não pulsa");
     assert.deepEqual(caminhoDaEscolha(placa.trilhas, placa.nos, null), []);

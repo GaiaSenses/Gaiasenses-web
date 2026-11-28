@@ -10,6 +10,8 @@ import { catalogoHabilitado } from "../lib/criterios/catalogo";
 import type { ContextoDeDecisao, EntradaClima } from "../lib/criterios/tipos";
 import { getCompositionDecisionTrace } from "./fixtures/criterio-producao";
 import estudo from "./fixtures/estudo-criterios.cjs";
+import { probsNoCatalogo } from "./fixtures/no-catalogo";
+import { isCompositionEnabled } from "../app/[locale]/map3/disabled-compositions";
 
 const criterio = new CriterioAtual();
 const catalogo = catalogoHabilitado();
@@ -125,9 +127,11 @@ describe("CriterioAtual · equivalência", () => {
       const velho = estudo.criterioAtual(e);
       const novo = criterio.avaliar(e, contexto(0.5));
       assert.equal(novo.vencedor.id, velho.vencedor);
-      assert.equal(novo.candidatas.length, Object.keys(velho.probs).length);
+      // O estudo não conhece as obras desabilitadas: compara-se no catálogo de hoje.
+      const probs = probsNoCatalogo(velho.probs as Record<string, number>);
+      assert.equal(novo.candidatas.length, Object.keys(probs).length);
       for (const c of novo.candidatas) {
-        assert.ok(Math.abs(c.probabilidade - (velho.probs as Record<string, number>)[c.obra]) < 1e-12, `${c.obra} #${i}`);
+        assert.ok(Math.abs(c.probabilidade - probs[c.obra]) < 1e-12, `${c.obra} #${i}`);
       }
     }
   });
@@ -165,12 +169,13 @@ describe("CriterioAtual · regras", () => {
     assert.equal(a.vencedor.id, b.vencedor.id);
   });
 
-  test("candidatas: lista da categoria vencedora, 1/n cada, sorteio uniforme", () => {
+  test("candidatas: lista da categoria vencedora sem as desabilitadas, 1/n cada, sorteio uniforme", () => {
     const r = criterio.avaliar(entrada({ lightningCount: 1 }), contexto());
     assert.equal(r.vencedor.id, "fulmen");
     assert.equal(r.sorteio, "uniforme");
-    assert.deepEqual(r.candidatas.map((c) => c.obra), CANDIDATAS.fulmen);
-    for (const c of r.candidatas) assert.equal(c.probabilidade, 1 / CANDIDATAS.fulmen.length);
+    const habilitadas = CANDIDATAS.fulmen.filter(isCompositionEnabled);
+    assert.deepEqual(r.candidatas.map((c) => c.obra), habilitadas);
+    for (const c of r.candidatas) assert.equal(c.probabilidade, 1 / habilitadas.length);
   });
 });
 

@@ -26,6 +26,7 @@ import { CriterioDeDecisao } from "@/lib/criterios/criterio-de-decisao";
 import { catalogoHabilitado } from "@/lib/criterios/catalogo";
 import type { Calculo, EntradaClima, NomeEntrada } from "@/lib/criterios/tipos";
 import { getCompositionDecisionTrace } from "./fixtures/criterio-producao";
+import { isCompositionEnabled } from "../app/[locale]/map3/disabled-compositions";
 import { climaDaPaginaEm894a0ac } from "./fixtures/clima-da-pagina";
 
 const catalogo = catalogoHabilitado();
@@ -196,23 +197,23 @@ describe("cookies do critério de teste", () => {
   });
 
   test("lerMemoria: descarta id desconhecido e valor que não é número finito (null, texto, infinito)", () => {
-    assert.deepEqual(lerMemoria(JSON.stringify({ lluvia: 10, inventada: 5 }), catalogo), { lluvia: 10 });
+    assert.deepEqual(lerMemoria(JSON.stringify({ colorFlower: 10, inventada: 5 }), catalogo), { colorFlower: 10 });
     // O JSON não codifica NaN (o `JSON.stringify` o troca por null): o que chega é null.
-    assert.deepEqual(lerMemoria('{"lluvia":null,"zigzag":5}', catalogo), { zigzag: 5 });
-    assert.deepEqual(lerMemoria(JSON.stringify({ lluvia: "1", zigzag: 5 }), catalogo), { zigzag: 5 });
-    assert.deepEqual(lerMemoria('{"lluvia":1e999,"zigzag":5}', catalogo), { zigzag: 5 });
+    assert.deepEqual(lerMemoria('{"colorFlower":null,"zigzag":5}', catalogo), { zigzag: 5 });
+    assert.deepEqual(lerMemoria(JSON.stringify({ colorFlower: "1", zigzag: 5 }), catalogo), { zigzag: 5 });
+    assert.deepEqual(lerMemoria('{"colorFlower":1e999,"zigzag":5}', catalogo), { zigzag: 5 });
     assert.deepEqual(lerMemoria('{"__proto__":{"x":1},"zigzag":5}', catalogo), { zigzag: 5 });
   });
 
   test("escreverMemoria faz a ida e volta com lerMemoria", () => {
-    const antes = lerMemoria(JSON.stringify({ lluvia: 1795000000, zigzag: 1795000100 }), catalogo);
+    const antes = lerMemoria(JSON.stringify({ colorFlower: 1795000000, zigzag: 1795000100 }), catalogo);
     const valor = escreverMemoria(antes, "bonfire", 1795000200);
     assert.deepEqual(lerMemoria(valor, catalogo), {
-      lluvia: 1795000000, zigzag: 1795000100, bonfire: 1795000200,
+      colorFlower: 1795000000, zigzag: 1795000100, bonfire: 1795000200,
     });
     // Tocar de novo só atualiza o tick.
-    assert.deepEqual(lerMemoria(escreverMemoria(lerMemoria(valor, catalogo), "lluvia", 1795000300), catalogo), {
-      lluvia: 1795000300, zigzag: 1795000100, bonfire: 1795000200,
+    assert.deepEqual(lerMemoria(escreverMemoria(lerMemoria(valor, catalogo), "colorFlower", 1795000300), catalogo), {
+      colorFlower: 1795000300, zigzag: 1795000100, bonfire: 1795000200,
     });
     assert.deepEqual(lerMemoria(escreverMemoria({}, "zigzag", 7), catalogo), { zigzag: 7 });
   });
@@ -318,6 +319,34 @@ describe("escolherObraDoSite", () => {
     assert.ok(comChuvaNaN > 0 && comChuvaNaN < 100, `${comChuvaNaN} casos com chuva NaN`);
   });
 
+  test("nunca escolhe uma obra desabilitada, sem cookie e com cada critério de teste (2000 casos)", () => {
+    // A PR #253 tirou 8 obras do sorteio da produção (disabled-compositions.ts); o caminho
+    // novo do /map3 tem de manter isso, inclusive para quem testa um critério pelo cookie.
+    const rng = mulberry32(20261128);
+    const cookies = [undefined, ...IDS_REGISTRADOS];
+    for (let i = 0; i < 2000; i++) {
+      const fontes = fontesAleatorias(rng);
+      const idDoCookie = cookies[i % cookies.length];
+      const r = rng();
+      const { obra } = escolherObraDoSite({
+        entrada: paraEntradaClima(fontes),
+        idDoCookie,
+        memoriaDoCookie: () => undefined,
+        sortear: () => r,
+      });
+      assert.ok(
+        obra === null || isCompositionEnabled(obra),
+        `caso ${i} (${idDoCookie ?? "sem cookie"}): escolheu ${obra}, que está desabilitada`,
+      );
+    }
+  });
+
+  test("o catálogo dos critérios não tem obra desabilitada", () => {
+    for (const obra of catalogoHabilitado()) {
+      assert.ok(isCompositionEnabled(obra.id), `${obra.id} está desabilitada e no catálogo`);
+    }
+  });
+
   test("chuva NaN: hoje contamina hydros e a entropy vence; o caminho novo a trata como 0", () => {
     // Raio e fogo ativos: hoje a pyro (140) deveria vencer, mas a chuva NaN deixa hydros NaN, e
     // a comparação `>` com NaN entrega a vitória à última categoria, a entropy.
@@ -359,7 +388,10 @@ describe("escolherObraDoSite", () => {
     const entrada = paraEntradaClima({
       weatherData: tempo({ temp: 25, humidity: 70, clouds: 20, speed: 3, rain: { "1h": 0 } }),
       lightningData: { city: "", state: "", count: 0, events: [] },
-      fireSpotsData: focos([]),
+      // Fogo perto: o tipo vencedor do B (fogo) tem duas obras habilitadas (bonfire e
+      // burningTrees), então o rodízio tem para onde ir. Na calmaria só sobrou o airports
+      // depois da PR #253 (chaosTree e weatherTree estão desabilitadas).
+      fireSpotsData: focos([10, 20, 30]),
       lat: 0,
       lng: 0,
     });
